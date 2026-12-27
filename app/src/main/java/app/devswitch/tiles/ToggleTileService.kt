@@ -163,3 +163,84 @@ class MasterControlTile : TileService() {
         }
     }
 }
+
+/** Optional Quick Settings tile for Stay awake (hidden by default until enabled in app). */
+class StayAwakeTile : TileService() {
+    private val settings by lazy { DevSettings(this) }
+
+    override fun onStartListening() {
+        render()
+    }
+
+    override fun onClick() {
+        if (!settings.hasWritePermission) return
+        val enabled = settings.read().stayAwake
+        runCatching { settings.setStayAwake(!enabled) }
+        render()
+    }
+
+    private fun render() {
+        val tile = qsTile ?: return
+        tile.state = if (settings.read().stayAwake) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            tile.subtitle = if (!settings.hasWritePermission) getString(R.string.tile_needs_setup) else null
+        }
+        tile.updateTile()
+    }
+}
+
+/** Optional Quick Settings tile for Show taps (hidden by default until enabled in app). */
+class ShowTapsTile : TileService() {
+    private val settings by lazy { DevSettings(this) }
+
+    override fun onStartListening() {
+        render()
+    }
+
+    override fun onClick() {
+        if (!settings.hasModifySystemSettings) return
+        val enabled = settings.read().showTaps
+        runCatching { settings.setShowTaps(!enabled) }
+        render()
+    }
+
+    private fun render() {
+        val tile = qsTile ?: return
+        tile.state = if (settings.read().showTaps) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            tile.subtitle = if (!settings.hasModifySystemSettings) getString(R.string.tile_needs_setup) else null
+        }
+        tile.updateTile()
+    }
+}
+
+/** Optional Quick Settings tile for Layout bounds (hidden by default until enabled in app). */
+class LayoutBoundsTile : TileService() {
+    private var active = false
+
+    override fun onStartListening() {
+        render()
+    }
+
+    override fun onClick() {
+        active = !active
+        val shizuku = app.devswitch.shizuku.ShizukuBridge(this)
+        if (shizuku.status() == app.devswitch.shizuku.ShizukuStatus.Ready) {
+            Thread {
+                runCatching {
+                    kotlinx.coroutines.runBlocking {
+                        shizuku.runAsShell(listOf("setprop", "debug.layout", if (active) "true" else "false"))
+                    }
+                }
+            }.start()
+        }
+        render()
+    }
+
+    private fun render() {
+        val tile = qsTile ?: return
+        tile.state = if (active) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) tile.subtitle = null
+        tile.updateTile()
+    }
+}

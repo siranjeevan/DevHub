@@ -35,6 +35,7 @@ data class DevState(
     val usbDebugging: Boolean = false,
     val wirelessDebugging: Boolean = false,
     val stayAwake: Boolean = false,
+    val showTaps: Boolean = false,
 ) {
     val allEnabled: Boolean
         get() = developerOptions && usbDebugging && (!DevSetting.WIRELESS_DEBUGGING.supported || wirelessDebugging)
@@ -62,12 +63,25 @@ class DevSettings(context: Context) {
     fun isEnabled(setting: DevSetting): Boolean =
         setting.supported && Settings.Global.getInt(resolver, setting.key, 0) != 0
 
+    val hasModifySystemSettings: Boolean
+        get() = Settings.System.canWrite(appContext)
+
     fun read() = DevState(
         developerOptions = isEnabled(DevSetting.DEVELOPER_OPTIONS),
         usbDebugging = isEnabled(DevSetting.USB_DEBUGGING),
         wirelessDebugging = isEnabled(DevSetting.WIRELESS_DEBUGGING),
         stayAwake = Settings.Global.getInt(resolver, Settings.Global.STAY_ON_WHILE_PLUGGED_IN, 0) != 0,
+        showTaps = runCatching { Settings.System.getInt(resolver, "show_touches", 0) != 0 }.getOrDefault(false),
     )
+
+    fun setShowTaps(enabled: Boolean) {
+        if (!hasModifySystemSettings) {
+            throw SecurityException("WRITE_SETTINGS is not granted")
+        }
+        check(Settings.System.putInt(resolver, "show_touches", if (enabled) 1 else 0)) {
+            "The settings provider rejected the write for show_touches"
+        }
+    }
 
     fun setStayAwake(enabled: Boolean) {
         check(
@@ -89,13 +103,14 @@ class DevSettings(context: Context) {
      */
     fun set(setting: DevSetting, enabled: Boolean) {
         if (!setting.supported) return
-        write(setting, enabled)
         // Switching Developer options off in the Settings app also resets the debugging
-        // switches beneath it. Mirror that so no debugging channel stays open unnoticed.
+        // switches beneath it. Turn them off BEFORE clearing development_settings_enabled
+        // so ColorOS/Android shuts down adbd cleanly without leaving a stale state.
         if (setting == DevSetting.DEVELOPER_OPTIONS && !enabled) {
-            write(DevSetting.USB_DEBUGGING, false)
             if (DevSetting.WIRELESS_DEBUGGING.supported) write(DevSetting.WIRELESS_DEBUGGING, false)
+            write(DevSetting.USB_DEBUGGING, false)
         }
+        write(setting, enabled)
     }
 
     /**

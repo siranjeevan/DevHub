@@ -65,14 +65,34 @@ class SwitchesWidget : AppWidgetProvider() {
             if (ids.isNotEmpty()) manager.updateAppWidget(ids, render(context))
         }
 
+        private fun roundedRectBitmap(color: Int, cornerRadiusPx: Float): android.graphics.Bitmap {
+            val size = 256
+            val bitmap = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
+            val canvas = android.graphics.Canvas(bitmap)
+            val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                this.color = color
+                style = android.graphics.Paint.Style.FILL
+            }
+            val r = cornerRadiusPx.coerceIn(0f, size / 2f)
+            canvas.drawRoundRect(android.graphics.RectF(0f, 0f, size.toFloat(), size.toFloat()), r, r, paint)
+            return bitmap
+        }
+
         private fun render(context: Context): RemoteViews {
             val settings = DevSettings(context)
+            val prefs = context.getSharedPreferences("devhub_widget", Context.MODE_PRIVATE)
+            val bgAlpha = prefs.getFloat("bg_alpha", 0.80f).coerceIn(0f, 1f)
+            val cornerRadiusDp = prefs.getFloat("corner_radius", 20f).coerceIn(0f, 32f)
             val views = RemoteViews(context.packageName, R.layout.widget_switches)
+            val showLabels = prefs.getBoolean("show_labels", true)
             for (cell in cells) {
-                if (!cell.setting.supported) {
+                val visible = prefs.getBoolean("show_${cell.setting.name}", true)
+                if (!cell.setting.supported || !visible) {
                     views.setViewVisibility(cell.cell, View.GONE)
                     continue
                 }
+                views.setViewVisibility(cell.cell, View.VISIBLE)
+                views.setViewVisibility(cell.label, if (showLabels) View.VISIBLE else View.GONE)
                 val on = settings.isEnabled(cell.setting)
                 // Set from here so the label follows the app's own language, not only the phone's.
                 views.setTextViewText(cell.label, context.getString(cell.text))
@@ -85,6 +105,13 @@ class SwitchesWidget : AppWidgetProvider() {
                         context.getString(if (on) R.string.tile_on else R.string.tile_off),
                 )
                 views.setOnClickPendingIntent(cell.cell, click(context, settings, cell.setting))
+            }
+            val showStayAwake = prefs.getBoolean("show_STAY_AWAKE", false)
+            views.setViewVisibility(R.id.cell_stay_awake, if (showStayAwake) View.VISIBLE else View.INVISIBLE)
+            views.setViewVisibility(R.id.label_stay_awake, if (showLabels) View.VISIBLE else View.GONE)
+            val awakeOn = settings.read().stayAwake
+            for (id in intArrayOf(R.id.fill_stay_awake, R.id.icon_stay_awake, R.id.label_stay_awake)) {
+                views.setBoolean(id, "setEnabled", awakeOn)
             }
             return views
         }
