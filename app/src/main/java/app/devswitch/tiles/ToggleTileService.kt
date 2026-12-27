@@ -60,14 +60,11 @@ abstract class ToggleTileService(private val setting: DevSetting) : TileService(
             else -> Tile.STATE_INACTIVE
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            tile.subtitle = getString(
-                when {
-                    !setting.supported -> R.string.tile_unsupported
-                    !settings.hasWritePermission -> R.string.tile_needs_setup
-                    enabled -> R.string.tile_on
-                    else -> R.string.tile_off
-                },
-            )
+            tile.subtitle = when {
+                !setting.supported -> getString(R.string.tile_unsupported)
+                !settings.hasWritePermission -> getString(R.string.tile_needs_setup)
+                else -> null
+            }
         }
         tile.updateTile()
     }
@@ -98,3 +95,71 @@ class DeveloperOptionsTile : ToggleTileService(DevSetting.DEVELOPER_OPTIONS)
 class UsbDebuggingTile : ToggleTileService(DevSetting.USB_DEBUGGING)
 
 class WirelessDebuggingTile : ToggleTileService(DevSetting.WIRELESS_DEBUGGING)
+
+/** Quick Settings tile for controlling Developer options, USB debugging, and Wireless debugging together. */
+class MasterControlTile : TileService() {
+    private val settings by lazy { DevSettings(this) }
+    private val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+        override fun onChange(selfChange: Boolean) = render()
+    }
+
+    override fun onStartListening() {
+        DevSetting.entries.filter { it.supported }.forEach {
+            contentResolver.registerContentObserver(Settings.Global.getUriFor(it.key), false, observer)
+        }
+        render()
+    }
+
+    override fun onStopListening() {
+        contentResolver.unregisterContentObserver(observer)
+    }
+
+    override fun onClick() {
+        if (!settings.hasWritePermission) {
+            openApp()
+            return
+        }
+        if (isLocked) unlockAndRun { flip() } else flip()
+    }
+
+    private fun flip() {
+        val current = settings.read()
+        runCatching { settings.setMaster(!current.allEnabled) }
+        render()
+    }
+
+    private fun render() {
+        val tile = qsTile ?: return
+        val state = settings.read()
+        tile.state = when {
+            state.allEnabled -> Tile.STATE_ACTIVE
+            else -> Tile.STATE_INACTIVE
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            tile.subtitle = when {
+                !settings.hasWritePermission -> getString(R.string.tile_needs_setup)
+                state.anyEnabled && !state.allEnabled -> getString(R.string.tile_partial)
+                else -> null
+            }
+        }
+        tile.updateTile()
+    }
+
+    @SuppressLint("StartActivityAndCollapseDeprecated")
+    private fun openApp() {
+        val intent = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            startActivityAndCollapse(
+                PendingIntent.getActivity(
+                    this,
+                    0,
+                    intent,
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                ),
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            startActivityAndCollapse(intent)
+        }
+    }
+}

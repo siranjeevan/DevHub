@@ -142,23 +142,37 @@ private fun ThisDeviceCard(
     pairing: DiscoveredService?,
     fallbackPort: Int,
 ) {
+    val context = LocalContext.current
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(stringResource(R.string.wireless_this_device), style = MaterialTheme.typography.titleMedium)
             if (network?.connected != true) {
                 Text(stringResource(R.string.wireless_no_wifi), style = MaterialTheme.typography.bodyMedium)
+                OutlinedButton(onClick = {
+                    runCatching {
+                        context.startActivity(
+                            Intent(Settings.ACTION_WIFI_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                        )
+                    }
+                }) {
+                    Text("Open Wi-Fi settings")
+                }
             } else {
                 val ip = network.primaryIpv4
                 InfoRow(stringResource(R.string.wireless_ip), ip ?: stringResource(R.string.wireless_unknown), copyText = ip)
                 when {
                     connect != null -> {
                         val address = "${connect.host}:${connect.port}"
-                        InfoRow(stringResource(R.string.wireless_debugging), address, copyText = address)
+                        val cmd = "adb connect $address"
+                        InfoRow(stringResource(R.string.wireless_debugging), address, copyText = cmd)
+                        InfoRow("ADB command", cmd, copyText = cmd)
                     }
                     // The framework's own port answers before mDNS resolves, when Shizuku can ask it.
                     fallbackPort > 0 && ip != null -> {
                         val address = "$ip:$fallbackPort"
-                        InfoRow(stringResource(R.string.wireless_debugging), address, copyText = address)
+                        val cmd = "adb connect $address"
+                        InfoRow(stringResource(R.string.wireless_debugging), address, copyText = cmd)
+                        InfoRow("ADB command", cmd, copyText = cmd)
                     }
                     else -> Text(
                         stringResource(R.string.wireless_off_hint),

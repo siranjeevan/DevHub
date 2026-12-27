@@ -34,7 +34,21 @@ data class DevState(
     val developerOptions: Boolean = false,
     val usbDebugging: Boolean = false,
     val wirelessDebugging: Boolean = false,
-)
+) {
+    val allEnabled: Boolean
+        get() = developerOptions && usbDebugging && (!DevSetting.WIRELESS_DEBUGGING.supported || wirelessDebugging)
+
+    val anyEnabled: Boolean
+        get() = developerOptions || usbDebugging || wirelessDebugging
+}
+
+data class MasterControlResult(
+    val succeeded: List<DevSetting>,
+    val failed: Map<DevSetting, String>,
+) {
+    val isFullSuccess: Boolean get() = failed.isEmpty()
+    val isPartialSuccess: Boolean get() = succeeded.isNotEmpty() && failed.isNotEmpty()
+}
 
 class DevSettings(context: Context) {
     private val appContext = context.applicationContext
@@ -70,6 +84,33 @@ class DevSettings(context: Context) {
             write(DevSetting.USB_DEBUGGING, false)
             if (DevSetting.WIRELESS_DEBUGGING.supported) write(DevSetting.WIRELESS_DEBUGGING, false)
         }
+    }
+
+    /**
+     * Enables or disables all supported debugging settings in a safe sequence:
+     * - Enable: Developer options -> USB debugging -> Wireless debugging
+     * - Disable: Wireless debugging -> USB debugging -> Developer options
+     *
+     * Handles partial success honestly and never reports success for failed writes.
+     */
+    fun setMaster(enabled: Boolean): MasterControlResult {
+        val sequence = if (enabled) {
+            listOf(DevSetting.DEVELOPER_OPTIONS, DevSetting.USB_DEBUGGING, DevSetting.WIRELESS_DEBUGGING)
+        } else {
+            listOf(DevSetting.WIRELESS_DEBUGGING, DevSetting.USB_DEBUGGING, DevSetting.DEVELOPER_OPTIONS)
+        }.filter { it.supported }
+
+        val succeeded = mutableListOf<DevSetting>()
+        val failed = linkedMapOf<DevSetting, String>()
+        for (setting in sequence) {
+            try {
+                write(setting, enabled)
+                succeeded.add(setting)
+            } catch (e: Throwable) {
+                failed[setting] = e.message ?: e.javaClass.simpleName
+            }
+        }
+        return MasterControlResult(succeeded = succeeded, failed = failed)
     }
 
     private fun write(setting: DevSetting, enabled: Boolean) {

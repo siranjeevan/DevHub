@@ -8,6 +8,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -101,11 +102,19 @@ fun MainScreen(
         viewModel.clearMessage()
     }
 
+    var showInfo by remember { mutableStateOf(false) }
     val tabs = listOf(stringResource(R.string.tab_switches), stringResource(R.string.tab_wireless))
     Scaffold(
         topBar = {
             Column {
-                TopAppBar(title = { Text(stringResource(R.string.app_name)) })
+                TopAppBar(
+                    title = { Text(stringResource(R.string.app_name)) },
+                    actions = {
+                        TextButton(onClick = { showInfo = true }) {
+                            Text("ⓘ", style = MaterialTheme.typography.titleLarge)
+                        }
+                    },
+                )
                 TabRow(selectedTabIndex = pagerState.currentPage) {
                     tabs.forEachIndexed { index, title ->
                         Tab(
@@ -126,12 +135,44 @@ fun MainScreen(
             }
         }
     }
+    if (showInfo) {
+        val permText = stringResource(
+            if (ui.hasPermission) R.string.diagnostics_permission_granted else R.string.diagnostics_permission_missing,
+        )
+        val shizukuText = stringResource(
+            when (ui.shizuku) {
+                ShizukuStatus.NotInstalled -> R.string.diagnostics_shizuku_not_installed
+                ShizukuStatus.NotRunning -> R.string.diagnostics_shizuku_not_running
+                ShizukuStatus.PermissionNeeded -> R.string.diagnostics_shizuku_permission_needed
+                ShizukuStatus.Ready -> R.string.diagnostics_shizuku_ready
+            },
+        )
+        AlertDialog(
+            onDismissRequest = { showInfo = false },
+            title = { Text(stringResource(R.string.diagnostics_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} · Android ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Text(permText, style = MaterialTheme.typography.bodyMedium)
+                    Text(shizukuText, style = MaterialTheme.typography.bodyMedium)
+                    Text(stringResource(R.string.qs_instructions_body), style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showInfo = false }) { Text("OK") }
+            },
+        )
+    }
 }
 
 @Composable
 private fun SwitchesTab(ui: UiState, viewModel: MainViewModel, modifier: Modifier = Modifier) {
     // Turning something off can cut a computer's connection, so it asks first; turning on never does.
     var pendingOff by remember { mutableStateOf<DevSetting?>(null) }
+    var pendingMasterOff by remember { mutableStateOf(false) }
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -139,8 +180,15 @@ private fun SwitchesTab(ui: UiState, viewModel: MainViewModel, modifier: Modifie
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        if (ui.hasPermission) ReadyCard() else SetupCard(ui, viewModel)
+        if (!ui.hasPermission) SetupCard(ui, viewModel)
 
+        ToggleCard(
+            title = stringResource(R.string.master_control),
+            subtitle = stringResource(R.string.master_control_hint),
+            checked = ui.state.allEnabled,
+            enabled = ui.hasPermission,
+            onCheckedChange = { on -> if (on) viewModel.toggleMaster(true) else pendingMasterOff = true },
+        )
         ToggleCard(
             title = stringResource(R.string.developer_options),
             subtitle = stringResource(R.string.developer_options_hint),
@@ -164,6 +212,19 @@ private fun SwitchesTab(ui: UiState, viewModel: MainViewModel, modifier: Modifie
             checked = ui.state.wirelessDebugging,
             enabled = ui.hasPermission && wirelessSupported,
             onCheckedChange = { on -> if (on) viewModel.toggle(DevSetting.WIRELESS_DEBUGGING, true) else pendingOff = DevSetting.WIRELESS_DEBUGGING },
+        )
+    }
+    if (pendingMasterOff) {
+        AlertDialog(
+            onDismissRequest = { pendingMasterOff = false },
+            title = { Text(stringResource(R.string.confirm_off_title, stringResource(R.string.master_control))) },
+            text = { Text(stringResource(R.string.confirm_off_master)) },
+            confirmButton = {
+                TextButton(onClick = { viewModel.toggleMaster(false); pendingMasterOff = false }) {
+                    Text(stringResource(R.string.confirm_turn_off))
+                }
+            },
+            dismissButton = { TextButton(onClick = { pendingMasterOff = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
     pendingOff?.let { setting ->
@@ -288,6 +349,54 @@ private fun ToggleCard(
             }
             Spacer(Modifier.width(16.dp))
             Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
+        }
+    }
+}
+
+@Composable
+private fun DiagnosticsCard(ui: UiState) {
+    val shizukuText = stringResource(
+        when (ui.shizuku) {
+            ShizukuStatus.NotInstalled -> R.string.diagnostics_shizuku_not_installed
+            ShizukuStatus.NotRunning -> R.string.diagnostics_shizuku_not_running
+            ShizukuStatus.PermissionNeeded -> R.string.diagnostics_shizuku_permission_needed
+            ShizukuStatus.Ready -> R.string.diagnostics_shizuku_ready
+        },
+    )
+    Card {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(stringResource(R.string.diagnostics_title), style = MaterialTheme.typography.titleMedium)
+            Text(
+                "${Build.MANUFACTURER} ${Build.MODEL} • Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                stringResource(
+                    if (ui.hasPermission) R.string.diagnostics_permission_granted else R.string.diagnostics_permission_missing,
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                shizukuText,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun QuickSettingsCard() {
+    Card {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(stringResource(R.string.qs_instructions_title), style = MaterialTheme.typography.titleMedium)
+            Text(
+                stringResource(R.string.qs_instructions_body),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

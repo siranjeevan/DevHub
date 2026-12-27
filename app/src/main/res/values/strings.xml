@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">DevSwitch</string>
+    <string name="app_name">DevHub</string>
 
     <string name="tab_switches">Switches</string>
     <string name="tab_wireless">Wireless</string>
@@ -14,7 +14,7 @@
     <string name="wireless_debugging_unsupported">Needs Android 11 or newer.</string>
 
     <string name="ready_title">Ready</string>
-    <string name="ready_body">WRITE_SECURE_SETTINGS is granted. The switches below apply immediately, and three Quick Settings tiles are available in the tile editor.</string>
+    <string name="ready_body">WRITE_SECURE_SETTINGS is granted. The switches below apply immediately, and four Quick Settings tiles are available in the tile editor.</string>
 
     <string name="setup_title">One-time setup needed</string>
     <string name="setup_body">Android only lets an app change these settings if it holds WRITE_SECURE_SETTINGS, which cannot be requested with a dialog. Grant it once with any option below. It survives reboots and app updates.</string>
@@ -29,13 +29,29 @@
     <string name="shizuku_grant">Grant with Shizuku</string>
     <string name="root_grant">Grant with root</string>
 
-    <string name="tile_developer_options">Developer options</string>
-    <string name="tile_usb_debugging">USB debugging</string>
-    <string name="tile_wireless_debugging">Wireless debugging</string>
+    <string name="tile_developer_options">Developer</string>
+    <string name="tile_usb_debugging">USB Debug</string>
+    <string name="tile_wireless_debugging">Wi-Fi Debug</string>
+    <string name="tile_master_control">Master</string>
     <string name="tile_on">On</string>
     <string name="tile_off">Off</string>
+    <string name="tile_partial">Partial</string>
     <string name="tile_needs_setup">Tap to set up</string>
     <string name="tile_unsupported">Not available</string>
+
+    <!-- Master control & dashboard diagnostics -->
+    <string name="master_control">Master control</string>
+    <string name="master_control_hint">Toggle Developer options, USB debugging, and Wireless debugging together in a safe sequence.</string>
+    <string name="confirm_off_master">This will turn off Wireless debugging, USB debugging, and Developer options in sequence. Any connected ADB session will be disconnected.</string>
+    <string name="diagnostics_title">Device &amp; diagnostics</string>
+    <string name="diagnostics_permission_granted">WRITE_SECURE_SETTINGS: Granted</string>
+    <string name="diagnostics_permission_missing">WRITE_SECURE_SETTINGS: Not granted</string>
+    <string name="diagnostics_shizuku_not_installed">Shizuku: Not installed</string>
+    <string name="diagnostics_shizuku_not_running">Shizuku: Installed (not running)</string>
+    <string name="diagnostics_shizuku_permission_needed">Shizuku: Running (permission needed)</string>
+    <string name="diagnostics_shizuku_ready">Shizuku: Ready</string>
+    <string name="qs_instructions_title">Quick Settings tiles</string>
+    <string name="qs_instructions_body">Swipe down to open Quick Settings, tap Edit, and add Developer options, USB debugging, Wireless debugging, or Master control for one-tap access.</string>
 
     <!-- Home screen widget and launcher shortcuts -->
     <string name="widget_name">Debugging switches</string>

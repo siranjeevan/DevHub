@@ -70,6 +70,29 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _ui.update { it.copy(state = settings.read()) }
     }
 
+    fun toggleMaster(enabled: Boolean) {
+        val result = settings.setMaster(enabled)
+        val hasPerm = settings.hasWritePermission
+        val msg = when {
+            result.isFullSuccess -> null
+            result.isPartialSuccess -> {
+                val failedKeys = result.failed.keys.joinToString { it.key }
+                "Partial update: failed for $failedKeys"
+            }
+            else -> {
+                val firstError = result.failed.values.firstOrNull() ?: "Operation failed"
+                if (!hasPerm) "WRITE_SECURE_SETTINGS is not granted. See the setup card." else firstError
+            }
+        }
+        _ui.update {
+            it.copy(
+                hasPermission = hasPerm,
+                state = settings.read(),
+                message = msg,
+            )
+        }
+    }
+
     fun requestShizukuPermission() {
         runCatching { shizuku.requestPermission() }
             .onFailure { e -> _ui.update { it.copy(message = "Shizuku: ${e.message}") } }
