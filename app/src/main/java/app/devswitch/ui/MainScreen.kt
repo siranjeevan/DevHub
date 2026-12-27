@@ -213,6 +213,13 @@ private fun SwitchesTab(ui: UiState, viewModel: MainViewModel, modifier: Modifie
             enabled = ui.hasPermission && wirelessSupported,
             onCheckedChange = { on -> if (on) viewModel.toggle(DevSetting.WIRELESS_DEBUGGING, true) else pendingOff = DevSetting.WIRELESS_DEBUGGING },
         )
+        ToggleCard(
+            title = "Stay awake",
+            subtitle = "Keep the screen on while charging.",
+            checked = ui.state.stayAwake,
+            enabled = ui.hasPermission,
+            onCheckedChange = { on -> viewModel.toggleStayAwake(on) },
+        )
     }
     if (pendingMasterOff) {
         AlertDialog(

@@ -34,6 +34,7 @@ data class DevState(
     val developerOptions: Boolean = false,
     val usbDebugging: Boolean = false,
     val wirelessDebugging: Boolean = false,
+    val stayAwake: Boolean = false,
 ) {
     val allEnabled: Boolean
         get() = developerOptions && usbDebugging && (!DevSetting.WIRELESS_DEBUGGING.supported || wirelessDebugging)
@@ -65,7 +66,18 @@ class DevSettings(context: Context) {
         developerOptions = isEnabled(DevSetting.DEVELOPER_OPTIONS),
         usbDebugging = isEnabled(DevSetting.USB_DEBUGGING),
         wirelessDebugging = isEnabled(DevSetting.WIRELESS_DEBUGGING),
+        stayAwake = Settings.Global.getInt(resolver, Settings.Global.STAY_ON_WHILE_PLUGGED_IN, 0) != 0,
     )
+
+    fun setStayAwake(enabled: Boolean) {
+        check(
+            Settings.Global.putInt(
+                resolver,
+                Settings.Global.STAY_ON_WHILE_PLUGGED_IN,
+                if (enabled) 7 else 0,
+            ),
+        ) { "The settings provider rejected the write for ${Settings.Global.STAY_ON_WHILE_PLUGGED_IN}" }
+    }
 
     /**
      * Writes [setting]. The system reacts on its own: AdbService observes adb_enabled and

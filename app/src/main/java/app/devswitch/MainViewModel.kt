@@ -70,6 +70,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _ui.update { it.copy(state = settings.read()) }
     }
 
+    fun toggleStayAwake(enabled: Boolean) {
+        try {
+            settings.setStayAwake(enabled)
+        } catch (e: SecurityException) {
+            _ui.update {
+                it.copy(hasPermission = false, message = "WRITE_SECURE_SETTINGS is not granted. See the setup card.")
+            }
+        } catch (e: RuntimeException) {
+            _ui.update { it.copy(message = e.message ?: "Could not change stay_on_while_plugged_in") }
+        }
+        _ui.update { it.copy(state = settings.read()) }
+    }
+
     fun toggleMaster(enabled: Boolean) {
         val result = settings.setMaster(enabled)
         val hasPerm = settings.hasWritePermission
