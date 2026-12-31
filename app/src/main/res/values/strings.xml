@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">DevHub</string>
+    <string name="app_name">QuickDev</string>
 
     <string name="tab_switches">Switches</string>
     <string name="tab_wireless">Wireless</string>

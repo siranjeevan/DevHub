@@ -250,7 +250,7 @@ fun MainScreen(
                         showSideMenu = false
                     }
                     Text(
-                        text = "DEVHUB",
+                        text = "QUICKDEV",
                         style = MaterialTheme.typography.labelSmall,
                         color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.25f),
                     )
@@ -260,21 +260,46 @@ fun MainScreen(
     }
     }
     if (!ui.hasPermission) {
+        val command = MainViewModel.adbCommand(context.packageName)
         AlertDialog(
             onDismissRequest = { },
             title = { Text("Quick Setup", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) },
             text = {
-                Text(
-                    "Open Developer options and turn ON \"Disable permission monitoring\".",
-                    style = MaterialTheme.typography.bodyMedium,
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "1. Turn ON Developer options & USB debugging.",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Text(
+                        "2. On OPPO / ColorOS: turn ON \"Disable permission monitoring\".",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Text(
+                        "3. Connect to your computer & run this once:",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Text(
+                        command,
+                        fontFamily = FontFamily.Monospace,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
             },
             confirmButton = {
                 Button(
                     onClick = {
+                        context.getSystemService(ClipboardManager::class.java)
+                            .setPrimaryClip(ClipData.newPlainText("adb command", command))
+                    },
+                ) { Text("Copy command") }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
                         context.open(Intent(android.provider.Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
                     },
-                ) { Text("Open Developer options") }
+                ) { Text("Developer options") }
             },
         )
     }
